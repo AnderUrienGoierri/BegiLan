@@ -94,6 +94,27 @@ class FaceMeshDetector:
         face = self._euclidean(self._get_pt(landmarks, self.FACE_WIDTH[0], w, h), self._get_pt(landmarks, self.FACE_WIDTH[1], w, h))
         return cheeks / face if face > 0 else 0.0
 
+    def calculate_eyebrow_elevation(self, landmarks, w, h):
+        if not landmarks: return 0.0, 0.0
+        
+        # Ceja Izquierda (105) a Ojo Izquierdo (159)
+        left_brow = self._get_pt(landmarks, 105, w, h)
+        left_eye = self._get_pt(landmarks, 159, w, h)
+        dist_l = self._euclidean(left_brow, left_eye)
+
+        # Ceja Derecha (336) a Ojo Derecho (386)
+        right_brow = self._get_pt(landmarks, 336, w, h)
+        right_eye = self._get_pt(landmarks, 386, w, h)
+        dist_r = self._euclidean(right_brow, right_eye)
+
+        # Normalizar por el ancho del rostro
+        face_width = self._euclidean(self._get_pt(landmarks, self.FACE_WIDTH[0], w, h), self._get_pt(landmarks, self.FACE_WIDTH[1], w, h))
+
+        if face_width > 0:
+            return dist_l / face_width, dist_r / face_width
+        return 0.0, 0.0
+
+
     def calculate_gaze_normalized(self, landmarks, iris_center_L, iris_center_R, w, h):
         """ 
         Promedia las coordenadas normalizadas (0.0 a 1.0) de ambos ojos para el doble de precisión.
@@ -132,9 +153,14 @@ class FaceMeshDetector:
         nx = (nx_L + nx_R) / 2.0
         ny = (ny_L + ny_R) / 2.0
         
-        # Sensibilidad HMI extrema: Rango central mapeado a 0.0 - 1.0
-        nx = (nx - 0.40) / 0.20
-        ny = (ny - 0.35) / 0.30 
+        # Normalización ajustada para la telemetría y el cursor
+        # Rango típico de la pupila es 0.3 a 0.7, mapeamos eso a 0.0 - 1.0
+        nx = (nx - 0.30) / 0.40
+        ny = (ny - 0.30) / 0.40 
+        
+        # Evitar valores NaN por divisiones por cero o ruido
+        if np.isnan(nx): nx = 0.5
+        if np.isnan(ny): ny = 0.5
         
         nx = max(0.0, min(1.0, nx))
         ny = max(0.0, min(1.0, ny))

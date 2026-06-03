@@ -47,7 +47,7 @@ class KalmanFilter2D:
         """
         Ingresa una nueva coordenada cruda y devuelve la coordenada predicha estabilizada.
         """
-        if current_x is None or current_y is None:
+        if current_x is None or current_y is None or np.isnan(current_x) or np.isnan(current_y):
             return None, None
             
         measurement = np.array([[current_x], [current_y]], dtype=np.float32)
@@ -60,7 +60,25 @@ class KalmanFilter2D:
             return int(current_x), int(current_y)
             
         # 1. Paso Predictivo (Basado en la inercia)
-        self.kf.predict()
+        pred = self.kf.predict()
+        
+        # Adaptación Dinámica (Aceleración de Puntero)
+        # Si la distancia entre la predicción y el ojo es grande (movimiento rápido),
+        # reducimos el ruido de medida para reaccionar inmediatamente.
+        # Si la distancia es corta (mirada fija), aumentamos el ruido para filtrar temblores.
+        dist = np.sqrt((pred[0][0] - current_x)**2 + (pred[1][0] - current_y)**2)
+        
+        if dist > 100:
+            dynamic_noise = 0.5   # Movimiento balístico rápido
+        elif dist > 40:
+            dynamic_noise = 2.0   # Movimiento medio
+        else:
+            dynamic_noise = 25.0  # Fricción/Viscosidad alta para microsacadas y temblor
+            
+        self.kf.measurementNoiseCov = np.array([
+            [1, 0],
+            [0, 1]
+        ], np.float32) * dynamic_noise
         
         # 2. Paso de Corrección (Ajustando con la lectura de la cámara)
         estimated = self.kf.correct(measurement)

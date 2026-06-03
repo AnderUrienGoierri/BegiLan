@@ -21,18 +21,22 @@ BegiLan is an advanced, high-precision biomedical Human-Machine Interface (HMI) 
 - **High-Dampening Tuning**: Configured with strict covariance matrices (`process_noise=1e-5`, `measurement_noise=1.5`) to eliminate pixel jitter when looking at a fixed point, maintaining mouse stability without sacrificing user-friendly latency.
 
 ### 3. Integrated Facial Gesture Interface (Mouse Events)
-- **Left Click**: Triggered by a voluntary left-eye blink (Eye Aspect Ratio, `EAR_L < 0.20`).
-- **Right Click**: Triggered by a voluntary right-eye blink (`EAR_R < 0.20`).
+- **Left Click**: Triggered by a voluntary left-eye blink (Eye Aspect Ratio, `EAR_L < ear_threshold`).
+- **Right Click**: Triggered by a voluntary right-eye blink (`EAR_R < ear_threshold`).
 - **Double Click**: Coordinated double-eye blink.
-- **Drag & Drop / Drag Hold**: Triggered by mouth opening (Mouth Aspect Ratio, `MAR > 0.40`). Simulates holding down the left mouse button, releasing it immediately when the mouth closes.
+- **Drag & Drop / Drag Hold**: Triggered by mouth opening (Mouth Aspect Ratio, `MAR > mar_threshold`). Simulates holding down the left mouse button, releasing it immediately when the mouth closes.
 
-### 4. Hybrid Color-Landmark Tongue Gesture Sensor
+### 4. Advanced Clinical Gestures (Navigation & Pause)
+- **Scroll Up/Down**: Triggered by raising or lowering/furrowing your eyebrows (`avg_eyebrow` relative to upper and lower thresholds).
+- **HMI Toggle (Pause/Resume)**: Triggered by puffing your cheeks (`cheek_puff > cheek_threshold`). Offers a hands-free method to pause the pointer mapping for eye rest.
+
+### 5. Hybrid Color-Landmark Tongue Gesture Sensor
 - **HSV Space Segmentation**: Isolates the pink/red mucocutaneous tones of the tongue, ignoring dark intraoral shadows.
 - **Anatomical Boundary Validation**: Eliminates false positives (gums, teeth, throat) by verifying that the tongue centroid geometrically crosses below the coordinate of the lower lip boundary (MediaPipe Landmark 14).
 - **Directional Gesturing**: Detects if the tongue points Left, Right, Up, Down, or Center, enabling secondary directional actions.
 
-### 5. Interactive OpenCV HUD & Biosecurity Failsafe
-- **Virtual Buttons**: In-frame tactile zones allowing the user (or clinician) to toggle the HMI driver (`[ON]/[OFF]`), display interactive help (`[HELP]`), or terminate the program (`[EXIT]`).
+### 6. PySide6 Clinical HMI Dashboard & Failsafe
+- **Real-Time Calibration**: Features clinical sliders for EAR, MAR, Cheek Puff, and Eyebrow thresholds, allowing dynamic calibration tailored to the patient's physiology.
 - **Emergency Release**: Built-in failsafe (`pyautogui.FAILSAFE = True`) that instantly disconnects eye-control if a physical mouse is dragged to any screen corner.
 
 ---
@@ -58,7 +62,8 @@ BegiLan/
 │   └── 11_HMI_Mouse_Integration.md     # PyAutoGUI HMI Integration
 └── src/
     └── backend/
-        ├── main.py                     # Execution engine, HMI Dashboard and HUD
+        ├── main.py                     # Execution engine and worker runner
+        ├── gui.py                      # PySide6 Clinical HMI Dashboard UI
         ├── requirements.txt            # System dependencies
         └── core/
             ├── vision.py               # Biometric tracking algorithms (MediaPipe/HSV)
@@ -91,19 +96,25 @@ pip install -r requirements.txt
 ```
 
 ### 3. Execution
-Run the execution engine inside the virtual environment:
+Run the execution engine from the root folder using the launcher batch script:
 
 ```powershell
-python main.py
+.\run_begilan.bat
 ```
 
-### 4. Interactive Testing Workflow
-1. When the dashboard window opens, you will see a real-time mirror-like camera feed. Your irises, mouth, and face mesh will be tracked.
-2. In the upper right corner, you will see the `[OFF]` button (Red).
-3. Using your hand mouse, click the `[OFF]` button to turn it to `[ON]` (Green). **BegiLan is now controlling your operating system's mouse.**
+*(Alternatively, activate your environment and run `python src/backend/main.py`)*
+
+### 4. Interactive Testing & Calibration Workflow
+1. When the dashboard window opens, you will see a real-time mirror-like camera feed. Your irises, eyebrows, mouth, and cheeks will be tracked.
+2. The control panel on the right displays real-time telemetry metrics: EAR, MAR, Gaze Direction, Eyebrow elevation, Cheek puff, and Tongue status.
+3. Click the **"Activar HMI"** button to start OS control (or puff your cheeks).
 4. Move your eyes to control the mouse cursor.
-5. Wink your left eye to select/click items, or open your mouth to click-drag windows.
-6. **Failsafe**: If you lose control or need to stop, drag your hand mouse quickly to any corner of the screen to automatically disable the HMI driver.
+5. **Calibrate Gestures:** Use the sliders in the **"CALIBRACIÓN DE UMBRALES"** panel to adjust sensitivities:
+   * **EAR (Ojos):** Adjust for winking trigger (lower values = harder wink required).
+   * **MAR (Boca):** Adjust for mouth drag-and-drop trigger (higher values = wider mouth required).
+   * **Mofletes (Cheeks):** Adjust for HMI pause/resume trigger (higher values = harder puff required).
+   * **Cejas (Eyebrows):** Adjust for scroll-up (upper threshold) and scroll-down (lower threshold).
+6. **Failsafe**: If you lose control or need to stop, drag your hand mouse quickly to any corner of the screen to automatically lock the HMI driver.
 
 ---
 
